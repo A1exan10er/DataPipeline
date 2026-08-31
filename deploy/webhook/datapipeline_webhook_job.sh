@@ -234,7 +234,7 @@ git -C "$checkout_root" checkout --detach "$target_sha"
 docker run --rm \
   --user "$(id -u):$(id -g)" \
   --read-only \
-  --tmpfs /tmp:rw,nosuid,nodev,size=2g \
+  --tmpfs /tmp:rw,exec,nosuid,nodev,size=2g \
   --cap-drop ALL \
   --security-opt no-new-privileges \
   --pids-limit 1024 \
