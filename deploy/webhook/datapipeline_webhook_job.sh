@@ -14,6 +14,7 @@ readonly STATUS_CONTEXT="DataPipeline Webhook CI/CD"
 readonly FIXED_DEPLOY_ENTRY="${DATAPIPELINE_DEPLOY_ENTRY:-/usr/local/libexec/datapipeline-webhook-deploy-v1}"
 readonly FIXED_CI_VERIFY="/usr/local/libexec/datapipeline-ci-verify"
 readonly FIXED_PACKAGE_RELEASE="/usr/local/libexec/datapipeline-package-release"
+readonly FIXED_SYSTEMCTL_SHIM="/usr/bin/false"
 readonly CI_IMAGE="${DATAPIPELINE_CI_IMAGE:-python:3.10-bookworm}"
 readonly CI_CPUS="${DATAPIPELINE_CI_CPUS:-4}"
 readonly CI_MEMORY="${DATAPIPELINE_CI_MEMORY:-8g}"
@@ -93,6 +94,7 @@ fi
 require_root_owned_executable "$FIXED_DEPLOY_ENTRY" "deployment entry point"
 require_root_owned_executable "$FIXED_CI_VERIFY" "CI verifier"
 require_root_owned_executable "$FIXED_PACKAGE_RELEASE" "release packager"
+require_root_owned_executable "$FIXED_SYSTEMCTL_SHIM" "CI systemctl shim"
 
 work_root=""
 status_curl_config=""
@@ -250,6 +252,7 @@ docker run --rm \
   --env PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple \
   --volume "$FIXED_CI_VERIFY:/ci-control/datapipeline-ci-verify:ro" \
   --volume "$FIXED_PACKAGE_RELEASE:/ci-control/datapipeline-package-release:ro" \
+  --volume "$FIXED_SYSTEMCTL_SHIM:/usr/local/bin/systemctl:ro" \
   --volume "$checkout_root:/workspace:rw" \
   --volume "$work_root:/webhook-work:rw" \
   --workdir /workspace \
