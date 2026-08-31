@@ -4,7 +4,11 @@ set -euo pipefail
 # Package the exact verified Git tree and Python 3.10 wheelhouse. Production
 # consumes this artifact without git access or online dependency installation.
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+repo_root="${DATAPIPELINE_SOURCE_ROOT:-/workspace}"
+if [[ "$repo_root" != /* || ! -d "$repo_root/.git" ]]; then
+  echo "DATAPIPELINE_SOURCE_ROOT must be an absolute checked-out Git worktree." >&2
+  exit 1
+fi
 cd "$repo_root"
 
 target_sha="${1:-${RELEASE_SHA:-}}"

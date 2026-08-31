@@ -12,6 +12,8 @@ readonly GITEA_API_URL="${DATAPIPELINE_GITEA_API_URL:-http://127.0.0.1:3000/api/
 readonly DEPLOY_STATUS_BASE_URL="${DATAPIPELINE_DEPLOY_STATUS_URL:-http://192.168.50.209:4015/deploy-status}"
 readonly STATUS_CONTEXT="DataPipeline Webhook CI/CD"
 readonly FIXED_DEPLOY_ENTRY="${DATAPIPELINE_DEPLOY_ENTRY:-/usr/local/libexec/datapipeline-webhook-deploy-v1}"
+readonly FIXED_CI_VERIFY="/usr/local/libexec/datapipeline-ci-verify"
+readonly FIXED_PACKAGE_RELEASE="/usr/local/libexec/datapipeline-package-release"
 readonly CI_IMAGE="${DATAPIPELINE_CI_IMAGE:-docker.gitea.com/runner-images:ubuntu-latest}"
 readonly CI_CPUS="${DATAPIPELINE_CI_CPUS:-4}"
 readonly CI_MEMORY="${DATAPIPELINE_CI_MEMORY:-8g}"
@@ -66,12 +68,19 @@ require_private_file() {
 
 require_root_owned_executable() {
   local path="$1"
+  local label="$2"
   if [[ ! -f "$path" || -L "$path" || ! -x "$path" ]]; then
-    echo "Missing or unsafe fixed deployment entry point: $path" >&2
+    echo "Missing or unsafe fixed $label: $path" >&2
     exit 1
   fi
   if [[ "$(stat -c '%u' "$path")" != "0" ]]; then
-    echo "The fixed deployment entry point must be root-owned: $path" >&2
+    echo "The fixed $label must be root-owned: $path" >&2
+    exit 1
+  fi
+  local mode
+  mode="$(stat -c '%a' "$path")"
+  if (( (8#$mode & 8#022) != 0 )); then
+    echo "The fixed $label must not be writable by group or other users: $path" >&2
     exit 1
   fi
 }
@@ -81,7 +90,9 @@ if [[ ! -d "$BARE_REPOSITORY" ]]; then
   echo "Missing local DataPipeline bare repository: $BARE_REPOSITORY" >&2
   exit 1
 fi
-require_root_owned_executable "$FIXED_DEPLOY_ENTRY"
+require_root_owned_executable "$FIXED_DEPLOY_ENTRY" "deployment entry point"
+require_root_owned_executable "$FIXED_CI_VERIFY" "CI verifier"
+require_root_owned_executable "$FIXED_PACKAGE_RELEASE" "release packager"
 
 work_root=""
 status_curl_config=""
@@ -189,6 +200,13 @@ if ! flock -w 5400 9; then
   exit 1
 fi
 
+work_root="$(mktemp -d /tmp/datapipeline-webhook.XXXXXX)"
+checkout_root="$work_root/datapipeline"
+mkdir -p "$work_root/home" "$work_root/ci"
+git config --file "$work_root/git-safe-config" --add safe.directory "$BARE_REPOSITORY"
+chmod 0600 "$work_root/git-safe-config"
+export GIT_CONFIG_GLOBAL="$work_root/git-safe-config"
+
 git --git-dir="$BARE_REPOSITORY" cat-file -e "$target_sha^{commit}"
 current_master_sha="$(git --git-dir="$BARE_REPOSITORY" rev-parse refs/heads/master)"
 if [[ "$current_master_sha" != "$target_sha" ]]; then
@@ -210,10 +228,6 @@ fi
 write_deploy_state running verification-build "Running isolated verification and release build."
 set_commit_status pending "Running isolated verification and release build."
 
-work_root="$(mktemp -d /tmp/datapipeline-webhook.XXXXXX)"
-checkout_root="$work_root/datapipeline"
-mkdir -p "$work_root/home" "$work_root/ci"
-
 git clone --no-local --no-hardlinks --no-checkout "$BARE_REPOSITORY" "$checkout_root"
 git -C "$checkout_root" checkout --detach "$target_sha"
 
@@ -229,15 +243,18 @@ docker run --rm \
   --env HOME=/webhook-work/home \
   --env RUNNER_TEMP=/webhook-work/ci \
   --env CI_BUILD_RELEASE=true \
+  --env DATAPIPELINE_SOURCE_ROOT=/workspace \
   --env RELEASE_SHA="$target_sha" \
   --env PIP_DEFAULT_TIMEOUT=120 \
   --env PIP_RETRIES=2 \
   --env PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple \
+  --volume "$FIXED_CI_VERIFY:/ci-control/datapipeline-ci-verify:ro" \
+  --volume "$FIXED_PACKAGE_RELEASE:/ci-control/datapipeline-package-release:ro" \
   --volume "$checkout_root:/workspace:rw" \
   --volume "$work_root:/webhook-work:rw" \
   --workdir /workspace \
   "$CI_IMAGE" \
-  bash -lc 'bash deploy/webhook/datapipeline_ci_verify.sh && bash deploy/webhook/datapipeline_package_release.sh "$RELEASE_SHA"'
+  bash -lc '/ci-control/datapipeline-ci-verify && /ci-control/datapipeline-package-release "$RELEASE_SHA"'
 
 source_archive="$checkout_root/datapipeline-$target_sha.tar.gz"
 source_checksum="$source_archive.sha256"

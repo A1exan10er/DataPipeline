@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+repo_root="${DATAPIPELINE_SOURCE_ROOT:-/workspace}"
+if [[ "$repo_root" != /* || ! -d "$repo_root/.git" ]]; then
+  echo "DATAPIPELINE_SOURCE_ROOT must be an absolute checked-out Git worktree." >&2
+  exit 1
+fi
 cd "$repo_root"
 
 python3 -m venv .ci-venv

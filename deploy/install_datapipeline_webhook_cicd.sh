@@ -36,6 +36,15 @@ install -o root -g root -m 0755 \
   deploy/webhook/datapipeline_webhook_job.sh \
   /usr/local/libexec/datapipeline-webhook-job
 install -o root -g root -m 0755 \
+  deploy/webhook/datapipeline_ci_verify.sh \
+  /usr/local/libexec/datapipeline-ci-verify
+install -o root -g root -m 0755 \
+  deploy/webhook/datapipeline_package_release.sh \
+  /usr/local/libexec/datapipeline-package-release
+install -o root -g root -m 0755 \
+  deploy/webhook/datapipeline_webhook_safety_test.sh \
+  /usr/local/libexec/datapipeline-webhook-safety-test
+install -o root -g root -m 0755 \
   deploy/webhook/datapipeline-webhook-deploy-v1.sh \
   /usr/local/libexec/datapipeline-webhook-deploy-v1
 install -o root -g root -m 0755 \
@@ -73,7 +82,13 @@ runuser -u xinzhi -- env \
 runuser -u xinzhi -- env \
   XDG_RUNTIME_DIR="$runtime_dir" \
   DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime_dir/bus" \
-  systemctl --user enable --now \
+  systemctl --user enable \
+    datapipeline-webhook.service \
+    datapipeline-deploy-status.service
+runuser -u xinzhi -- env \
+  XDG_RUNTIME_DIR="$runtime_dir" \
+  DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime_dir/bus" \
+  systemctl --user restart \
     datapipeline-webhook.service \
     datapipeline-deploy-status.service
 
