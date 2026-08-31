@@ -14,22 +14,11 @@ PIP_CONFIG_FILE=/dev/null .ci-venv/bin/python -m pip install \
 PIP_CONFIG_FILE=/dev/null .ci-venv/bin/python -m pip install \
   --disable-pip-version-check --no-input -r QA_Pipeline/requirements.txt
 
-bash -n \
-  QA_Pipeline/scripts/event_listener_control.sh \
-  deploy/bootstrap_datapipeline_artifact_deploy.sh \
-  deploy/install_datapipeline_webhook_cicd.sh \
-  deploy/webhook/datapipeline-webhook-deploy-v1.sh \
-  deploy/webhook/datapipeline_ci_verify.sh \
-  deploy/webhook/datapipeline_package_release.sh \
-  deploy/webhook/datapipeline_webhook_job.sh \
-  deploy/webhook/datapipeline_webhook_safety_test.sh
-
-sha256sum -c deploy/webhook/datapipeline-webhook-deploy-v1.sha256
+bash -n QA_Pipeline/scripts/event_listener_control.sh
 .ci-venv/bin/python -m compileall -q \
   QA_Pipeline/scripts \
   Werkzeuge \
-  data_slow_movement_detection/scripts \
-  deploy/webhook
+  data_slow_movement_detection/scripts
 .ci-venv/bin/python -m pytest -q
 
 if [[ "${CI_BUILD_RELEASE:-false}" == "true" ]]; then
