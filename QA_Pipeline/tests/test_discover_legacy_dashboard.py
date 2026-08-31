@@ -18,44 +18,49 @@ def test_runner_registration_file_is_portable_across_host_and_sandbox() -> None:
     assert "file: /runner/.runner" not in config
 
 
-def test_runner_exposes_real_user_systemd_config_inside_sandbox() -> None:
-    launcher = (PROJECT_ROOT / "deploy" / "run-gitea-runner-prod.sh").read_text(
-        encoding="utf-8"
-    )
-    deploy_script = (PROJECT_ROOT / "deploy" / "deploy_datapipeline.sh").read_text(
-        encoding="utf-8"
-    )
-    workflow = (PROJECT_ROOT / ".gitea" / "workflows" / "deploy.yml").read_text(
-        encoding="utf-8"
-    )
+def test_fixed_webhook_deployer_uses_reviewed_user_systemd_units() -> None:
+    deploy_script = (
+        PROJECT_ROOT / "deploy" / "webhook" / "datapipeline-webhook-deploy-v1.sh"
+    ).read_text(encoding="utf-8")
+    installer = (
+        PROJECT_ROOT / "deploy" / "install_datapipeline_webhook_cicd.sh"
+    ).read_text(encoding="utf-8")
     dashboard_unit = (PROJECT_ROOT / "deploy" / "datapipeline-dashboard.service").read_text(
         encoding="utf-8"
     )
-    assert "--setenv XDG_CONFIG_HOME /home/xinzhi/.config" in launcher
-    assert 'systemctl --user enable "$SYSTEMD_USER_DIR/$DASHBOARD_SERVICE"' in deploy_script
-    assert "XDG_CONFIG_HOME: /home/xinzhi/.config" in workflow
+    assert not (PROJECT_ROOT / ".gitea" / "workflows" / "deploy.yml").exists()
+    assert "datapipeline-dashboard.service" in installer
+    assert "datapipeline-event-listener.service" in installer
+    assert 'verify_file_hash "$SYSTEMD_USER_DIR/$DASHBOARD_SERVICE"' in deploy_script
+    assert 'verify_file_hash "$SYSTEMD_USER_DIR/$LISTENER_SERVICE"' in deploy_script
     assert "Environment=DASHBOARD_RUN_BACKEND=systemd" in dashboard_unit
     assert '"http://127.0.0.1:4131/api/status", timeout=3' in deploy_script
     assert 'launcher.get("configured_backend") != "systemd"' in deploy_script
     assert 'not launcher.get("systemd_available")' in deploy_script
 
 
-def test_production_dcs_config_is_checked_outside_runner_sandbox() -> None:
-    deploy_script = (PROJECT_ROOT / "deploy" / "deploy_datapipeline.sh").read_text(
-        encoding="utf-8"
-    )
-    workflow = (PROJECT_ROOT / ".gitea" / "workflows" / "deploy.yml").read_text(
-        encoding="utf-8"
-    )
+def test_production_dcs_and_task_catalog_are_checked_before_service_stop() -> None:
+    deploy_script = (
+        PROJECT_ROOT / "deploy" / "webhook" / "datapipeline-webhook-deploy-v1.sh"
+    ).read_text(encoding="utf-8")
     control_script = (
         PROJECT_ROOT / "QA_Pipeline" / "scripts" / "event_listener_control.sh"
     ).read_text(encoding="utf-8")
-    assert "DCS_CONFIG_FILE: /home/xinzhi/DataPipeline/dcp-sdk/dcs_config.json" in workflow
-    assert 'PHASES: "1,2,3,7"' in workflow
-    assert 'systemd-run --user --quiet --wait --pipe --collect' in deploy_script
+    dcs_check = deploy_script.index('"$release_dir/Werkzeuge/check_dcs_config.py"')
+    task_check = deploy_script.index(
+        '"$release_dir/Werkzeuge/check_task_device_reference.py"'
+    )
+    service_stop = deploy_script.index(
+        'systemctl --user stop "$LISTENER_SERVICE"', task_check
+    )
+    assert 'readonly DCS_CONFIG_FILE="$PERSISTENT_ROOT/dcp-sdk/dcs_config.json"' in deploy_script
+    assert 'readonly LISTENER_PHASES="1,2,3,7"' in deploy_script
     assert 'Werkzeuge/check_dcs_config.py' in deploy_script
-    assert '--setenv "DCS_CONFIG_FILE=$DCS_CONFIG_FILE"' in deploy_script
+    assert 'Werkzeuge/check_task_device_reference.py' in deploy_script
+    assert 'source "$TASK_DB_ENV_FILE"' in deploy_script
     assert '--phases "$LISTENER_PHASES"' in deploy_script
+    assert dcs_check < service_stop
+    assert task_check < service_stop
     assert 'DCS_CONFIG_FILE="$EXPLICIT_DCS_CONFIG_FILE"' in control_script
 
 

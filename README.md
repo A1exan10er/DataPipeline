@@ -542,32 +542,13 @@ datapipeline-env/bin/python Werkzeuge/check_unusual_episode_durations.py report
 
 ## 服务器部署说明
 
-部署到服务器时，应排除测试样本和生成输出。服务器也需要 `datapipeline-env` 或等价依赖环境。
+生产发布使用固定 Gitea Webhook CI/CD。合并经审核的 PR 到 `master` 后，服务器
+自动完成精确提交校验、隔离测试、不可变构件生成、切换、健康检查和失败回滚，
+不需要 SSH、Gitea Actions 或 Runner。一次性维护者安装、凭据边界、状态页和
+首次发布步骤见 [`docs/gitea-webhook-cicd-deployment.md`](docs/gitea-webhook-cicd-deployment.md)。
 
-长时间任务建议在服务器上的 `tmux` 或 `screen` 中运行，避免 VS Code SSH 或本
-地电脑断开后中断流水线：
-
-```bash
-tmux new -s qa_verified
-cd /home/xinzhi/DataPipeline
-source datapipeline-env/bin/activate
-```
-
-示例：
-
-```bash
-rsync -azv \
-  --exclude '.git/' \
-  --exclude '.vscode/' \
-  --exclude 'Test_Data/' \
-  --exclude 'NAS_Sample_Data/' \
-  --exclude 'Test_Folder_For_DataPipeline/' \
-  --exclude 'outputs/' \
-  --exclude 'qa_feature_test/' \
-  --exclude 'qa_umi_test/' \
-  ./ \
-  xinzhi@192.168.50.209:~/DataPipeline/
-```
+持久化输出、DCS 配置和任务数据库凭据不会进入发布构件。不要再使用 `rsync`
+覆盖生产目录；长时间的人工离线任务才需要单独考虑 `tmux` 或 `screen`。
 
 ## 旧版工具
 

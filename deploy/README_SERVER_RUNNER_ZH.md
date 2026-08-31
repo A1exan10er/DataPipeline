@@ -1,4 +1,8 @@
-# DataPipeline 服务器 Runner 一次性初始化说明
+# DataPipeline 服务器 Runner 一次性初始化说明（已停用）
+
+> 此方案仅作为可恢复切换期间的历史参考。当前生产发布使用
+> `docs/gitea-webhook-cicd-deployment.md` 中的固定 Webhook CI/CD；不要注册、
+> 启动或重新启用生产 Runner。
 
 本操作只需由服务器维护者执行一次。请使用 `xinzhi` 用户，不需要提供服务器密码，
 不需要 tmux、Docker socket 或 root 权限，也不会删除现有 `DataPipeline/outputs` 数据。

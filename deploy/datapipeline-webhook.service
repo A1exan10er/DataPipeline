@@ -1,0 +1,15 @@
+[Unit]
+Description=DataPipeline fixed Gitea webhook CI/CD
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/xinzhi/DataPipeline-deploy/webhook
+ExecStart=/usr/bin/python3 /usr/local/libexec/datapipeline-webhook-server
+Restart=on-failure
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target

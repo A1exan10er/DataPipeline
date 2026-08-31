@@ -434,33 +434,17 @@ status, and nightly scheduling.
 
 ## Server Deployment Notes
 
-When deploying to the server, exclude test samples and generated outputs. The
-server also needs `datapipeline-env` or equivalent dependencies.
+Production releases use the fixed Gitea webhook CI/CD path. Merging a reviewed
+PR into `master` automatically verifies the exact commit, tests in isolation,
+builds an immutable artifact, switches releases, checks health, and rolls back
+on failure. Routine releases require no SSH, Gitea Actions, or runner. See
+[`docs/gitea-webhook-cicd-deployment.md`](docs/gitea-webhook-cicd-deployment.md)
+for the one-time maintainer installation, credential boundary, status page, and
+first-deployment procedure.
 
-For long runs, start the command inside `tmux` or `screen` on the server so a
-VS Code SSH disconnect or local PC freeze does not interrupt the pipeline:
-
-```bash
-tmux new -s qa_verified
-cd /home/xinzhi/DataPipeline
-source datapipeline-env/bin/activate
-```
-
-Example:
-
-```bash
-rsync -azv \
-  --exclude '.git/' \
-  --exclude '.vscode/' \
-  --exclude 'Test_Data/' \
-  --exclude 'NAS_Sample_Data/' \
-  --exclude 'Test_Folder_For_DataPipeline/' \
-  --exclude 'outputs/' \
-  --exclude 'qa_feature_test/' \
-  --exclude 'qa_umi_test/' \
-  ./ \
-  xinzhi@192.168.50.209:~/DataPipeline/
-```
+Persistent outputs, DCS configuration, and task-database credentials are never
+included in release artifacts. Do not use `rsync` to overwrite production;
+`tmux` or `screen` remains relevant only for explicitly started offline jobs.
 
 ## Legacy Utilities
 
