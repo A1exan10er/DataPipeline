@@ -15,6 +15,12 @@ def test_listener_default_phases_do_not_require_unavailable_video_tools() -> Non
     assert 'PHASES="${PHASES:-1,2,3,7}"' in script
 
 
+def test_listener_pins_pipeline_root_to_stable_runtime_link() -> None:
+    script = CONTROL_SCRIPT.read_text(encoding="utf-8")
+    assert 'PIPELINE_REPO_ROOT="${QA_PYTHON%/datapipeline-env/bin/python}"' in script
+    assert '--repo-root "$PIPELINE_REPO_ROOT"' in script
+
+
 def test_systemd_explicit_dcs_config_overrides_saved_runner_path(tmp_path: Path) -> None:
     captured = tmp_path / "captured-config"
     fake_python = tmp_path / "fake-python"

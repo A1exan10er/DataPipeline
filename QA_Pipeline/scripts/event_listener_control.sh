@@ -77,6 +77,11 @@ CONTROL_DIR="${EVENT_LISTENER_CONTROL_DIR:-$OUTPUT_DIR/control}"
 PID_FILE="${EVENT_LISTENER_PID_FILE:-$CONTROL_DIR/listener.pid}"
 ENABLED_FILE="${EVENT_LISTENER_ENABLED_FILE:-$CONTROL_DIR/listener.enabled}"
 SETTINGS_FILE="${EVENT_LISTENER_SETTINGS_FILE:-$CONTROL_DIR/listener-settings.env}"
+PIPELINE_REPO_ROOT="${DATAPIPELINE_ACTIVE_ROOT:-}"
+if [[ -z "$PIPELINE_REPO_ROOT" && "$QA_PYTHON" == /*/datapipeline-env/bin/python ]]; then
+  PIPELINE_REPO_ROOT="${QA_PYTHON%/datapipeline-env/bin/python}"
+fi
+PIPELINE_REPO_ROOT="${PIPELINE_REPO_ROOT:-$REPO_ROOT}"
 if [[ "$BACKEND" != "auto" && "$BACKEND" != "tmux" && "$BACKEND" != "process" && "$BACKEND" != "systemd" ]]; then
   echo "EVENT_LISTENER_BACKEND 只能是 auto、tmux、process 或 systemd"
   exit 2
@@ -183,6 +188,7 @@ start_foreground() {
     --mount-prefix "$MOUNT_PREFIX"
     --nas-prefix "$NAS_PREFIX"
     --qa-python "$QA_PYTHON"
+    --repo-root "$PIPELINE_REPO_ROOT"
     --queue-name "$EVENT_QUEUE_NAME"
     --phases "$PHASES"
     --phase6-profile "$PHASE6_PROFILE"
