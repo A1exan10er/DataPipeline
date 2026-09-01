@@ -41,6 +41,42 @@ def test_listener_defaults_enable_realtime_umi_sidecars() -> None:
     assert args.phase6_sidecar_filename == "video_rotated_180.mp4"
 
 
+def test_pipeline_runtime_recovers_from_stale_release_root(tmp_path: Path) -> None:
+    active_release = tmp_path / "releases" / "new-release"
+    pipeline_script = active_release / "QA_Pipeline" / "scripts" / "run_pipeline.py"
+    qa_python = active_release / "datapipeline-env" / "bin" / "python"
+    pipeline_script.parent.mkdir(parents=True)
+    qa_python.parent.mkdir(parents=True)
+    pipeline_script.write_text("# active pipeline\n", encoding="utf-8")
+    qa_python.write_text("", encoding="utf-8")
+    current = tmp_path / "current"
+    current.symlink_to(active_release, target_is_directory=True)
+    args = argparse.Namespace(
+        qa_python=str(current / "datapipeline-env" / "bin" / "python"),
+        repo_root=str(tmp_path / "releases" / "removed-old-release"),
+    )
+
+    runtime_root, runtime_script = listener.pipeline_runtime(args)
+
+    assert runtime_root == current
+    assert runtime_script == current / "QA_Pipeline" / "scripts" / "run_pipeline.py"
+
+
+def test_pipeline_runtime_reports_all_missing_candidates(tmp_path: Path) -> None:
+    args = argparse.Namespace(
+        qa_python=str(tmp_path / "current" / "datapipeline-env" / "bin" / "python"),
+        repo_root=str(tmp_path / "removed-old-release"),
+    )
+
+    try:
+        listener.pipeline_runtime(args)
+    except FileNotFoundError as exc:
+        assert str(tmp_path / "current") in str(exc)
+        assert str(tmp_path / "removed-old-release") in str(exc)
+    else:
+        raise AssertionError("missing runtime roots must be rejected")
+
+
 def test_phase6_postcondition_requires_successful_receipt(tmp_path: Path) -> None:
     episode = tmp_path / "episode_0001_umi"
     episode.mkdir()

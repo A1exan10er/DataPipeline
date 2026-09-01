@@ -696,6 +696,46 @@ def _resolve_job_episode(job: dict[str, Any]) -> Path:
     return episodes[0]
 
 
+def pipeline_runtime(args: argparse.Namespace) -> tuple[Path, Path]:
+    """Return a live repository root and its QA pipeline entry point.
+
+    Production keeps ``qa_python`` under the stable ``.../current`` symlink.
+    Prefer the root implied by that path so a listener that overlaps a release
+    directory rename does not keep spawning children from a stale physical
+    path. Deployment still restarts the listener during every normal switch;
+    this fallback protects maintainer cutovers and interrupted migrations.
+    """
+
+    candidates: list[Path] = []
+    configured_root = os.environ.get("DATAPIPELINE_ACTIVE_ROOT", "").strip()
+    if configured_root:
+        candidates.append(Path(configured_root).expanduser())
+
+    qa_python = Path(str(args.qa_python)).expanduser()
+    if qa_python.is_absolute() and qa_python.parent.name == "bin":
+        environment_root = qa_python.parent.parent
+        if environment_root.name == "datapipeline-env":
+            candidates.append(environment_root.parent)
+
+    candidates.append(Path(str(args.repo_root)).expanduser())
+    checked: list[str] = []
+    for candidate in candidates:
+        if not candidate.is_absolute():
+            candidate = candidate.absolute()
+        candidate_text = str(candidate)
+        if candidate_text in checked:
+            continue
+        checked.append(candidate_text)
+        pipeline_script = candidate / "QA_Pipeline" / "scripts" / "run_pipeline.py"
+        if candidate.is_dir() and pipeline_script.is_file():
+            return candidate, pipeline_script
+
+    raise FileNotFoundError(
+        "run_pipeline.py is unavailable in the active DataPipeline runtime roots: "
+        + ", ".join(checked)
+    )
+
+
 def run_pipeline_for_jobs(
     args: argparse.Namespace,
     jobs: list[dict[str, Any]],
@@ -752,10 +792,11 @@ def run_pipeline_for_jobs(
     episode_list.write_text("".join(f"{episode}\n" for episode in episodes), encoding="utf-8")
     qa_db = job_output / "qa.db"
     console_log = job_output / "pipeline.log"
+    runtime_root, pipeline_script = pipeline_runtime(args)
 
     command = [
         args.qa_python,
-        "QA_Pipeline/scripts/run_pipeline.py",
+        str(pipeline_script),
         "--roots",
         args.mount_prefix,
         "--episode-list",
@@ -828,7 +869,7 @@ def run_pipeline_for_jobs(
         )
         completed = subprocess.run(
             command,
-            cwd=args.repo_root,
+            cwd=runtime_root,
             stdout=log,
             stderr=subprocess.STDOUT,
             env=child_env,
