@@ -176,8 +176,11 @@ def main() -> None:
     if JOB_PATH.is_symlink() or not JOB_PATH.is_file():
         raise SystemExit(f"missing or unsafe fixed webhook job: {JOB_PATH}")
     job_stat = JOB_PATH.stat()
-    if job_stat.st_uid != 0 or not (stat.S_IMODE(job_stat.st_mode) & 0o111):
-        raise SystemExit(f"fixed webhook job must be root-owned and executable: {JOB_PATH}")
+    job_mode = stat.S_IMODE(job_stat.st_mode)
+    if job_stat.st_uid != 0 or job_mode & 0o022 or not (job_mode & 0o111):
+        raise SystemExit(
+            f"fixed webhook job must be root-owned, non-writable, and executable: {JOB_PATH}"
+        )
     server = ReusableThreadingHTTPServer((BIND_ADDRESS, PORT), WebhookHandler)
     logging.info("DataPipeline webhook listening on %s:%d%s", BIND_ADDRESS, PORT, ENDPOINT)
     try:

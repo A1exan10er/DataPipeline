@@ -20,6 +20,7 @@ readonly LISTENER_SERVICE="datapipeline-event-listener.service"
 readonly LISTENER_PHASES="1,2,3,7"
 readonly EVENT_QUEUE_NAME="qa_pipeline.listen_episode_verified.v2"
 readonly ARTIFACT_VERIFIER="/usr/local/libexec/datapipeline-artifact-verifier"
+export DCS_CONFIG_FILE
 
 target_sha=""
 artifact_argument=""
@@ -268,8 +269,7 @@ set -a
 # shellcheck disable=SC1090
 source "$TASK_DB_ENV_FILE"
 set +a
-DCS_CONFIG_FILE="$DCS_CONFIG_FILE" \
-  "$release_dir/datapipeline-env/bin/python" \
+"$release_dir/datapipeline-env/bin/python" \
   "$release_dir/Werkzeuge/check_dcs_config.py" \
   --dc-root "$release_dir/dcp-sdk" \
   --qa-root "$release_dir/QA_Pipeline" \
@@ -358,8 +358,7 @@ if [[ "$healthy" != "1" ]]; then
 fi
 
 if [[ "$listener_was_desired" == "1" ]]; then
-  DCS_CONFIG_FILE="$DCS_CONFIG_FILE" \
-    "$CURRENT_LINK/datapipeline-env/bin/python" \
+  "$CURRENT_LINK/datapipeline-env/bin/python" \
     "$CURRENT_LINK/Werkzeuge/check_event_listener_health.py" \
     --api-url "http://127.0.0.1:4131/api/event-listener/status" \
     --dc-root "$CURRENT_LINK/dcp-sdk" \

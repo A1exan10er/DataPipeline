@@ -90,8 +90,8 @@ if [[ ! -d "$BARE_REPOSITORY" ]]; then
   echo "Missing local Gitea bare repository: $BARE_REPOSITORY" >&2
   exit 1
 fi
-git --git-dir="$BARE_REPOSITORY" rev-parse --is-bare-repository >/dev/null
-git --git-dir="$BARE_REPOSITORY" rev-parse refs/heads/master >/dev/null
+git -c safe.directory="$BARE_REPOSITORY" --git-dir="$BARE_REPOSITORY" rev-parse --is-bare-repository >/dev/null
+git -c safe.directory="$BARE_REPOSITORY" --git-dir="$BARE_REPOSITORY" rev-parse refs/heads/master >/dev/null
 docker info >/dev/null
 
 echo "DataPipeline fixed webhook CI/CD directories, credentials, repository, ports, and Docker access are ready."
